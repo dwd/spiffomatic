@@ -1,0 +1,58 @@
+name: Build and Test
+on: [push]
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+      - name: Figure out version
+        id: tag
+        run: |
+          TAG=$(git describe --tags --abbrev=0)
+          COMMITS_SINCE_TAG=$(git rev-list ${TAG}..HEAD --count)
+          if [ "${COMMITS_SINCE_TAG}" -eq 0 ]; then
+            echo "Setting version to tag ${TAG}"
+            echo "VERSION=${TAG}" >> $GITHUB_ENV
+          else
+            echo "Setting version to commit hash $(git describe --tags --abbrev=8)"
+            echo "VERSION="$(git describe --tags --abbrev=8) >> $GITHUB_ENV
+          fi
+      - name: Set up Python 3.8 for gcovr
+        uses: actions/setup-python@v4
+        with:
+          python-version: 3.8
+      - name: SonarQube install
+        uses: SonarSource/sonarqube-scan-action/install-build-wrapper@v6.0.0
+        id: sonar
+      - name: Cache Conan2 dependencies
+        uses: actions/cache@v3
+        with:
+          path: ~/.conan2
+          key: ${{ runner.os }}-conan2-${{ hashFiles('**/conanfile.py') }}-${{ hashFiles('**/conandata.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-conan2-
+      - name: Install Conan
+        run: pip install conan
+      - name: Configure Conan Profile
+        run: |
+          conan profile detect -e
+          conan remote add conan-nexus https://nexus.cridland.io/repository/dwd-conan --force
+          conan remote login conan-nexus ci --password ${{ secrets.NEXUS_PASSWORD }}
+      - name: Conan Deps (Debug)
+        run: conan install . -s build_type=Debug -s compiler.cppstd=gnu23  -b missing --version=${{ env.VERSION }}
+      - name: Configure Sonar Build
+        run: mkdir sonar-build && cmake -S . -B sonar-build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="conan_provider.cmake" -DCONAN_INSTALL_ARGS="--settings=compiler.cppstd=gnu23;--build=missing"
+      - name: Build Wrapper
+        run: build-wrapper-linux-x86-64 --out-dir sonar-out cmake --build sonar-build
+      - name: Sonar Scanner
+        run: sonar-scanner --define sonar.cfamily.compile-commands=sonar-out/compile_commands.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      - name: Login to Nexus Docker Registry
+        run: echo "${{ secrets.NEXUS_TOKEN }}" | docker login docker.cridland.io -u ci --password-stdin
+      - name: Build Docker Image
+        run: docker build -t docker.cridland.io/spiffomatic:${{ env.VERSION }} . --pull --push

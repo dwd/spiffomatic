@@ -1,0 +1,12 @@
+# This file is managed by Conan, contents will be overwritten.
+# To keep your changes, remove these comment lines, but the plugin won't be able to modify your requirements
+
+requirements:
+  - "covent/0.1.29-9-g0ad332a2"
+  - "spiffing/0.9.0-12-g63c777b6"
+  - "st-sigslot/1.2.0"
+  - "spdlog/1.14.1"
+  - "sentry-native/0.7.15"
+  - "nlohmann_json/3.12.0"
+  - "libevent/2.1.12"
+  - "openssl/[>=3.0.0 <4]"

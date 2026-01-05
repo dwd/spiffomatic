@@ -1,0 +1,4 @@
+spifs
+cmake-build*
+build
+.gitignore
