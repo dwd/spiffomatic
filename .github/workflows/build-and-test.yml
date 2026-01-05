@@ -53,6 +53,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       - name: Login to Nexus Docker Registry
-        run: echo "${{ secrets.NEXUS_TOKEN }}" | docker login docker.cridland.io -u ci --password-stdin
+        run: echo "${{ secrets.NEXUS_PASSWORD }}" | docker login docker.cridland.io -u ci --password-stdin
       - name: Build Docker Image
         run: docker build -t docker.cridland.io/spiffomatic:${{ env.VERSION }} . --pull --push
